@@ -27,31 +27,37 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Extract game project
+      - name: Extract and find project
         run: |
-          mkdir app
-          unzip ninja_game_capacitor_starter.zip -d app
+          mkdir -p app
+          unzip -q ninja_game_capacitor_starter.zip -d app
+          PROJECT_DIR="$(find app -type f -name package.json -not -path '*/node_modules/*' -print -quit | xargs -r dirname)"
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: package.json was not found in the ZIP."
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Install Capacitor
-        working-directory: app
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           npm install
           npm install @capacitor/core@6 @capacitor/android@6
           npm install --save-dev @capacitor/cli@6
 
       - name: Set game name
-        working-directory: app
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           node -e "const fs=require('fs');const p='capacitor.config.json';const c=JSON.parse(fs.readFileSync(p));c.appName='Naruto X Boruto Ninja Legacy';fs.writeFileSync(p,JSON.stringify(c,null,2));"
 
       - name: Prepare Android
-        working-directory: app
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
           npx cap add android
           npx cap sync android
 
       - name: Build APK
-        working-directory: app/android
+        working-directory: ${{ env.PROJECT_DIR }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -60,5 +66,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Naruto-X-Boruto-Ninja-Legacy-APK
-          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
           
